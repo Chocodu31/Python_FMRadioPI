@@ -5,8 +5,6 @@ from signal import pause
 # TODO #
 # - Revoir les fonction mute et fm_freq_select -> je suis pas trop satisfait du global, j'esserait de faire un appel
 # avec valeur intégré.
-# - Être sûr qu'elle marche bien
-# - Commencer l'interface
 
 #########################
 #       __INIT__        #
