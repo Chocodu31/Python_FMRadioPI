@@ -32,7 +32,7 @@ FM_BUS = SMBus(1)
 #########################
 
 def fm_freq_set(frequence_Dixieme_MHz): # A PEAUFINER #
-    frequence_MHz = frequence_Dixieme_MHz / 10
+    frequence_MHz = frequence_Dixieme_MHz // 10
     freq14bit = 4 * (frequence_MHz * 1_000_000 + 225_000) // 32_768 # Valeur pour le PLL (according to the data sheet)
     freqH = freq14bit >> 8 # freq High (bit poids fort)
     freqL = freq14bit & 0xFF # freq Low (bit poids faible)
