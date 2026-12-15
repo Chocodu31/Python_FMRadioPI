@@ -3,7 +3,6 @@ from smbus2 import SMBus, i2c_msg
 from signal import pause
 
 # TODO #
-# - Rendre la nomeclature des fonc homogène car en vrai franglais c sympa mais azy
 # - Revoir les fonction mute et fm_freq_select -> je suis pas trop satisfait du global, j'esserait de faire un appel
 # avec valeur intégré.
 # - Être sûr qu'elle marche bien
@@ -32,18 +31,18 @@ FM_BUS = SMBus(1)
 #       __FUNC__        #
 #########################
 
-def fm_freq_set(freq): # A PEAUFINER #
-    trueMHz = freq / 10
-    freq14bit = int (4 * (trueMHz * 1_000_000 + 225_000) / 32_768) # Valeur pour le PLL (according to the data sheet)
+def fm_freq_set(frequence_Dixieme_MHz): # A PEAUFINER #
+    frequence_MHz = frequence_Dixieme_MHz / 10
+    freq14bit = 4 * (frequence_MHz * 1_000_000 + 225_000) // 32_768 # Valeur pour le PLL (according to the data sheet)
     freqH = freq14bit >> 8 # freq High (bit poids fort)
     freqL = freq14bit & 0xFF # freq Low (bit poids faible)
     data = [(freqH & 0x3F | (0x80 if FM_MUTE else 0)), # Conserve 6bit poids fort et ajoute le mute ou pas ### freqH # 1.bajt (MUTE bit; Frequency H)  // MUTE is 0x80
         freqL, # bit poids faible ### 2.bajt (frequency L)
         0xB0, # bit de configuration tuner ### 3.bajt (SUD; SSL1, SSL2; HLSI, MS, MR, ML; SWP1)
         0x10, # Octet configuration ### 4.bajt (SWP2; STBY, BL; XTAL; smut; HCC, SNC, SI)
-        0x00] # Octet configuration ### 5.bajt (PLREFF; DTC; 0; 0; 0; 0; 0; 0)
+        0x00] # DEACCENTUATION 50us # Octet configuration ### 5.bajt (PLREFF; DTC; 0; 0; 0; 0; 0; 0)
     FM_BUS.i2c_rdwr(i2c_msg.write(FM_ADRESSE, data)) # Envoie les donnée a l'adresse FM_ADRESSE
-    print(f"Fréquence défini : {trueMHz:.1f}MHz\n")
+    print(f"Fréquence défini : {frequence_MHz:.1f}MHz\n")
 
 def fm_mute_toggle():
     global FM_MUTE
@@ -51,9 +50,9 @@ def fm_mute_toggle():
     fm_freq_set(FM_FREQ_CURRENT)
     print("MUTED\n" if FM_MUTE else "UNMUTED\n")
 
-def fm_freq_select(encodeur): # A REVOIR #
+def fm_freq_select():
     global FM_FREQ_CURRENT, LATEST_STEPS_1
-    CURRENT_STEPS_1 = encodeur.steps
+    CURRENT_STEPS_1 = ENCODEUR_1.steps
     variation = CURRENT_STEPS_1 - LATEST_STEPS_1
     LATEST_STEPS_1 = CURRENT_STEPS_1
     if variation == 0:
@@ -75,6 +74,10 @@ print("RADIO\n")
 try:
     pause()
 except KeyboardInterrupt:
-    pass
+    print("Exit...\n")
 finally:
+    # MUTE Radio avant de fermer
+    FM_MUTE = True
+    fm_freq_set(FM_FREQ_CURRENT)
     FM_BUS.close()
+    print("Done...\n")
