@@ -32,6 +32,7 @@ SCREEN = pygame.display.set_mode((WIDTH,HEIGHT))
 clock = pygame.time.Clock()
 running = True
 
+# USELESS POUR L'INSTANT
 def menu_draw_text(screen):
     # TODO FONCTION SEPARER
     # SEPARATION DE 64 PAR TEXTE
@@ -44,6 +45,31 @@ def menu_draw_text(screen):
     text = FONTS["big"].render("STOP", True, "white", None)
     rect = text.get_rect(center=(240,224))
     screen.blit(text,rect)
+
+# FAUDRA REMPLACER PAR DES APPEL DE FONCTION
+def menu_select(i):
+    global running
+    if i == 0:
+        print("RADIO FM\n")
+    elif i == 1:
+        print("BLUETOOTH\n")
+    elif i == 2:
+        running = False
+
+# COMME LE NOM, SA DESINNE LE RECTANGLE JAUNE AUTOUR # A MODIFIER, TROP DE LIGNE QUI FONT LA MM CHOSES
+def draw_selection(screen,selection):
+    if selection == 0:
+        text = FONTS["big"].render("RADIO FM", True, "white", None) # C'est pour récuperer le RECT
+        rect = text.get_rect(center=(240,96)).inflate(20,10)
+        pygame.draw.rect(screen,"yellow",rect,3)
+    elif selection == 1:
+        text = FONTS["big"].render("BLUETOOTH", True, "white", None) # C'est pour récuperer le RECT
+        rect = text.get_rect(center=(240,160)).inflate(20,10)
+        pygame.draw.rect(screen,"yellow",rect,3)
+    elif selection == 2:
+        text = FONTS["big"].render("QUIT", True, "white", None) # C'est pour récuperer le RECT
+        rect = text.get_rect(center=(240,224)).inflate(20,10)
+        pygame.draw.rect(screen,"yellow",rect,3)
 
 # plus facile pour gerer la taille d'affichage
 FONTS = {
@@ -68,6 +94,16 @@ while running:
         if event.type == pygame.QUIT:
             running = False
 
+    # QUEUE ENCODEUR
+    while not ENCODEUR_QUEUE.empty():
+        queue_evt = ENCODEUR_QUEUE.get_nowait()
+        if queue_evt == "cw":
+            MENU_SELECTION = (MENU_SELECTION + 1) % 3
+        elif queue_evt == "ccw":
+            MENU_SELECTION = (MENU_SELECTION - 1) % 3
+        elif queue_evt == "press":
+            menu_select(MENU_SELECTION)
+
     # fill the screen with a color to wipe away anything from last frame
     SCREEN.fill("black")
 
@@ -77,6 +113,8 @@ while running:
 
     for button in BUTTONS:
         button.update(SCREEN)
+
+    draw_selection(SCREEN,MENU_SELECTION)
 
     # flip() the display to put your work on screen
     pygame.display.flip()
