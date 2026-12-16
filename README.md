@@ -17,3 +17,4 @@ There mostly 3 lib, smbus2, gpiozero, and pygames (YEAH PYGAME, I DON'T KNOW WHA
 - Tutorial to use i found on internet https://piddlerintheroot.com/fm-radio-tea5767/
 - LinuxCircle Code https://github.com/LinuxCircle/tea5767
 - Pygames doc https://www.pygame.org/docs/
+- this guy https://www.youtube.com/watch?v=GMBqjxcKogA
