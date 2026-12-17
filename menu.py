@@ -19,12 +19,20 @@ ENCODEUR_1_ROT = RotaryEncoder(5, 6, max_steps=0)
 ENCODEUR_1_BOUTON = Button(13, pull_up=True, bounce_time=0.05)
 LATEST_STEPS_1 = ENCODEUR_1_ROT.steps
 
+ENCODEUR_2_ROT = RotaryEncoder(16,20, max_steps=0)
+ENCODEUR_2_BOUTON = Button(21, pull_up=True, bounce_time=0.05)
+LATEST_STEPS_2 = ENCODEUR_2_ROT.steps
+
 # jmet une file d'attente comme sa jspam pas tout le bordel + pygame peut être tranquille dans sa loop
 ENCODEUR_QUEUE = queue.Queue()
 # fonction anonyme c mieux # ccw/cw = counter/clockwise
-ENCODEUR_1_ROT.when_rotated_clockwise = lambda: ENCODEUR_QUEUE.put("cw")
-ENCODEUR_1_ROT.when_rotated_counter_clockwise = lambda: ENCODEUR_QUEUE.put("ccw")
-ENCODEUR_1_BOUTON.when_pressed = lambda: ENCODEUR_QUEUE.put("press")
+ENCODEUR_1_ROT.when_rotated_clockwise = lambda: ENCODEUR_QUEUE.put(("enc1","cw"))
+ENCODEUR_1_ROT.when_rotated_counter_clockwise = lambda: ENCODEUR_QUEUE.put(("enc1","ccw"))
+ENCODEUR_1_BOUTON.when_pressed = lambda: ENCODEUR_QUEUE.put(("enc1","press"))
+
+ENCODEUR_2_ROT.when_rotated_clockwise = lambda: ENCODEUR_QUEUE.put(("enc2","cw"))
+ENCODEUR_2_ROT.when_rotated_counter_clockwise = lambda: ENCODEUR_QUEUE.put(("enc2","ccw"))
+ENCODEUR_2_BOUTON.when_pressed = lambda: ENCODEUR_QUEUE.put(("enc2","press"))
 
 # ont init tout les modules pygame
 pygame.init()
@@ -33,24 +41,97 @@ clock = pygame.time.Clock()
 running = True
 
 # USELESS POUR L'INSTANT
-def menu_draw_text(screen):
+# def menu_draw_text(screen):
     # TODO FONCTION SEPARER
     # SEPARATION DE 64 PAR TEXTE
-    text = FONTS["big"].render("RADIO FM", True, "white", None)
-    rect = text.get_rect(center=(240,96))
-    screen.blit(text,rect)
-    text = FONTS["big"].render("BLUETOOTH", True, "white", None)
-    rect = text.get_rect(center=(240,160))
-    screen.blit(text,rect)
-    text = FONTS["big"].render("STOP", True, "white", None)
-    rect = text.get_rect(center=(240,224))
-    screen.blit(text,rect)
+    # text = FONTS["big"].render("RADIO FM", True, "white", None)
+    # rect = text.get_rect(center=(240,96))
+    # screen.blit(text,rect)
+    # text = FONTS["big"].render("BLUETOOTH", True, "white", None)
+    # rect = text.get_rect(center=(240,160))
+    # screen.blit(text,rect)
+    # text = FONTS["big"].render("STOP", True, "white", None)
+    # rect = text.get_rect(center=(240,224))
+    # screen.blit(text,rect)
+
+
+class FMRadio:
+    # __VALUE__ #
+    FM_FREQ_MIN = 875 # dixième MHz
+    FM_FREQ_MAX = 1080 # dixième MHz
+
+    def __init__(self):
+        self.FM_ADRESSE = 0x60 # Adresse IC2 TEA5767
+        self.FM_FREQ_CURRENT = 1031 # dixième MHz - Radio classique
+        self.FM_MUTE = False
+        self.FM_BUS = SMBus(1) #I2C
+        self.fm_freq_set()
+
+    def fm_freq_set(self): # A PEAUFINER #
+        frequence_MHz = self.FM_FREQ_CURRENT / 10
+        freq14bit = int(4 * (frequence_MHz * 1_000_000 + 225_000) / 32_768) # Valeur pour le PLL (according to the data sheet)
+        freqH = freq14bit >> 8 # freq High (bit poids fort)
+        freqL = freq14bit & 0xFF # freq Low (bit poids faible)
+        data = [(freqH & 0x3F | (0x80 if self.FM_MUTE else 0)), # Conserve 6bit poids fort et ajoute le mute ou pas ### freqH # 1.bajt (MUTE bit; Frequency H)  // MUTE is 0x80
+            freqL, # bit poids faible ### 2.bajt (frequency L)
+            0xB0, # bit de configuration tuner ### 3.bajt (SUD; SSL1, SSL2; HLSI, MS, MR, ML; SWP1)
+            0x10, # Octet configuration ### 4.bajt (SWP2; STBY, BL; XTAL; smut; HCC, SNC, SI)
+            0x00] # DEACCENTUATION 50us # Octet configuration ### 5.bajt (PLREFF; DTC; 0; 0; 0; 0; 0; 0)
+        self.FM_BUS.i2c_rdwr(i2c_msg.write(self.FM_ADRESSE, data)) # Envoie les donnée a l'adresse FM_ADRESSE
+        print(f"Fréquence défini : {frequence_MHz:.1f}MHz\n")
+
+    def fm_mute_toggle(self):
+        self.FM_MUTE = not self.FM_MUTE
+        self.fm_freq_set()
+        print("MUTED\n" if self.FM_MUTE else "UNMUTED\n")
+
+    def fm_freq_select(self,variation): # jfait le traitement de l'encodeur dans radio menu, dcp cette fonction devient très courte
+        self.FM_FREQ_CURRENT = max(self.FM_FREQ_MIN, min(self.FM_FREQ_MAX, self.FM_FREQ_CURRENT + variation))
+        self.fm_freq_set()
+
+    def fm_close(self):
+        print("CLOSING FM")
+        self.FM_MUTE = True
+        self.fm_freq_set()
+        self.FM_BUS.close()
+        print("Done...\n")
+
+radio = FMRadio()
+
+def radio_menu():
+    LATEST_STEPS_2 = ENCODEUR_2_ROT.steps
+    while True:
+
+        CURRENT_STEPS_2 = ENCODEUR_2_ROT.steps
+        variation = CURRENT_STEPS_2 - LATEST_STEPS_2
+        LATEST_STEPS_2 = CURRENT_STEPS_2
+
+        if variation:
+            radio.fm_freq_select(variation)
+
+        while not ENCODEUR_QUEUE.empty():
+            queue_src,queue_act = ENCODEUR_QUEUE.get_nowait()
+            if queue_src == "enc2" and queue_act == "press":
+                radio.fm_mute_toggle()
+            elif queue_src == "enc1" and queue_act == "press":
+                return
+
+
+        SCREEN.fill("black")
+        pygame.draw.line(SCREEN,"white",(0,32),(480,32))
+        pygame.draw.line(SCREEN,"white",(0,288),(480,288))
+
+        texte = FONTS["big"].render(f"{radio.FM_FREQ_CURRENT / 10:.1f} MHz", True, "white")
+        SCREEN.blit(texte, texte.get_rect(center=(240, 160)))
+
+        pygame.display.flip()
+        clock.tick(30)
 
 # FAUDRA REMPLACER PAR DES APPEL DE FONCTION
-def menu_select(i):
+def main_menu_select(i):
     global running
     if i == 0:
-        print("RADIO FM\n")
+        radio_menu()
     elif i == 1:
         print("BLUETOOTH\n")
     elif i == 2:
@@ -96,13 +177,14 @@ while running:
 
     # QUEUE ENCODEUR
     while not ENCODEUR_QUEUE.empty():
-        queue_evt = ENCODEUR_QUEUE.get_nowait()
-        if queue_evt == "cw":
-            MENU_SELECTION = (MENU_SELECTION + 1) % 3
-        elif queue_evt == "ccw":
-            MENU_SELECTION = (MENU_SELECTION - 1) % 3
-        elif queue_evt == "press":
-            menu_select(MENU_SELECTION)
+        queue_src,queue_act = ENCODEUR_QUEUE.get_nowait()
+        if queue_src == "enc1":
+            if queue_act == "cw":
+                MENU_SELECTION = (MENU_SELECTION + 1) % 3
+            elif queue_act == "ccw":
+                MENU_SELECTION = (MENU_SELECTION - 1) % 3
+            elif queue_act == "press":
+                main_menu_select(MENU_SELECTION)
 
     # fill the screen with a color to wipe away anything from last frame
     SCREEN.fill("black")
