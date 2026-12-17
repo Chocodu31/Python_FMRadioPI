@@ -54,7 +54,6 @@ running = True
     # rect = text.get_rect(center=(240,224))
     # screen.blit(text,rect)
 
-
 class FMRadio:
     # __VALUE__ #
     FM_FREQ_MIN = 875 # dixième MHz
@@ -114,12 +113,17 @@ def radio_menu():
             if queue_src == "enc2" and queue_act == "press":
                 radio.fm_mute_toggle()
             elif queue_src == "enc1" and queue_act == "press":
+                radio.fm_close()
                 return
-
 
         SCREEN.fill("black")
         pygame.draw.line(SCREEN,"white",(0,32),(480,32))
         pygame.draw.line(SCREEN,"white",(0,288),(480,288))
+
+        # AFFICHAGE AIGUILLE TROP STYLE WOLAH
+        pygame.draw.line(SCREEN,"white",(50,230),(420,230),5)
+        aiguille = round(50+((radio.FM_FREQ_CURRENT-radio.FM_FREQ_MIN)/(radio.FM_FREQ_MAX-radio.FM_FREQ_MIN))*(420-50))
+        pygame.draw.line(SCREEN,"red",(aiguille,230-15),(aiguille,230+15),5)
 
         texte = FONTS["big"].render(f"{radio.FM_FREQ_CURRENT / 10:.1f} MHz", True, "white")
         SCREEN.blit(texte, texte.get_rect(center=(240, 160)))
