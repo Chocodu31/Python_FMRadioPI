@@ -95,9 +95,8 @@ class FMRadio:
         self.FM_BUS.close()
         print("Done...\n")
 
-radio = FMRadio()
-
 def radio_menu():
+    radio = FMRadio()
     LATEST_STEPS_2 = ENCODEUR_2_ROT.steps
     while True:
 
@@ -125,8 +124,14 @@ def radio_menu():
         aiguille = round(50+((radio.FM_FREQ_CURRENT-radio.FM_FREQ_MIN)/(radio.FM_FREQ_MAX-radio.FM_FREQ_MIN))*(420-50))
         pygame.draw.line(SCREEN,"red",(aiguille,230-15),(aiguille,230+15),5)
 
-        texte = FONTS["big"].render(f"{radio.FM_FREQ_CURRENT / 10:.1f} MHz", True, "white")
-        SCREEN.blit(texte, texte.get_rect(center=(240, 160)))
+        affichage_frequence = FONTS["big"].render(f"{radio.FM_FREQ_CURRENT / 10:.1f} MHz", True, "white")
+        SCREEN.blit(affichage_frequence, affichage_frequence.get_rect(center=(240, 160)))
+
+        affichage_retour = FONTS["medium"].render("RETOUR", True, "white", None)
+        SCREEN.blit(affichage_retour, affichage_retour.get_rect(center=(60,305)))
+
+        affichage_mute = FONTS["medium"].render("MUTED" if radio.FM_MUTE else "", True, "red")
+        SCREEN.blit(affichage_mute, affichage_mute.get_rect(center=(420,305)))
 
         pygame.display.flip()
         clock.tick(30)
@@ -159,7 +164,7 @@ def draw_selection(screen,selection):
 # plus facile pour gerer la taille d'affichage
 FONTS = {
     "big": pygame.font.Font(None,60),
-    "medium": pygame.font.Font(None,40)
+    "medium": pygame.font.Font(None,35)
     }
 # plus facile pour gerer le main menu
 BUTTONS = [
